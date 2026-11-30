@@ -3,8 +3,7 @@
 This folder is SLP: how one Supervisor thread hands larger work to a Lead and Peers and gets a verified result back. It is written for agents. The home repo around it only hosts it.
 
 ```
-Kira ⇄ Supervisor ⇄ Lead ⇄ Peers     two or more lanes in parallel, or many dependent slices
-Kira ⇄ Supervisor ⇄ Peer             one writer at a time: no Lead
+Kira ⇄ Supervisor ⇄ Lead ⇄ Peers
 ```
 
 ## Which file is yours
@@ -31,7 +30,7 @@ In another repo or worktree, use the absolute paths your brief supplies.
 Outside this folder, in the home repo:
 
 - `plugins/slp`: the `bb slp` plugin (`lead`, `peer`, `tell`, `heartbeat`). Spawn and message SLP threads only through it. Installed from that path; after editing `server.ts`, run `bb plugin build plugins/slp` and `bb plugin reload slp`.
-- `.agents/skills/`: `better-slp`, `to-tickets`, `tdd`, `frontend`. A brief names the ones its task needs.
+- `.agents/skills/`: `better-slp`, `to-tickets`, `tdd`, `frontend`, `dual-review`. A brief names the ones its task needs.
 
 ## Where things live during a task
 
@@ -45,4 +44,4 @@ Outside this folder, in the home repo:
 - SLP changes come from Better-SLP, run in a thread that took no part in the observed task, and are applied only after Kira approves. A role does not rewrite its own instructions.
 - No mechanism is kept only because it exists: prefer removing a step to adding one, and record with each change the signal it should remove.
 - These files are instructions that agents read in full on every task. Keep them short, say each thing once, and write them in English.
-- The home repo is the working copy. [KiraKas-Tr/slp](https://github.com/KiraKas-Tr/slp) holds a copy at the same paths: `orchestration/` (without ledger entries), `plugins/slp/`, and the four skills above. After changing any of them, copy them there; no local clone is kept, so clone it to sync.
+- The home repo is the working copy. [KiraKas-Tr/slp](https://github.com/KiraKas-Tr/slp) holds a copy at the same paths: `orchestration/` (without ledger entries), `plugins/slp/`, and the five skills above. After changing any of them, copy them there; no local clone is kept, so clone it to sync.

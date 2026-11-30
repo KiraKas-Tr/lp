@@ -1,0 +1,3 @@
+interface:
+  display_name: "Dual review"
+  short_description: "Two models review the work in parallel, with no context"

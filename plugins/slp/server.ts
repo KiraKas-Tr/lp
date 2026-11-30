@@ -38,7 +38,7 @@ The brief must start with "Role: Lead" + "Name: <name>", or "Role: Peer". A Lead
 Leads run on pi, Peers on their model's provider, as children of the calling thread; they wake you
 after every turn. Without --env the child uses your
 environment. tell queues behind an active turn; --steer joins it instead.
-A Lead or the Supervisor spawns Peers; Leads and Peers do not spawn Leads.
+Only a Lead spawns Peers; Leads and Peers do not spawn Leads.
 --effort is the reasoning level and --speed the speed option the Peer model lists (bb provider models).
 heartbeat wakes the calling Supervisor or Lead every <minutes> while it is idle, for
 <n> hours (default ${HEARTBEAT_DEFAULT_HOURS}) or until off or the thread is archived.`;
@@ -198,9 +198,9 @@ export default async function plugin(bb: BbPluginApi) {
   async function spawn(role: "Lead" | "Peer", flags: Flags, ctx: PluginCliContext) {
     if (flags.positional.length > 0) throw new UsageError(`Unexpected argument: ${flags.positional[0]}`);
     const parentThreadId = callerThread(ctx);
-    // One owner per scope: Peers hang off a Lead, or off the Supervisor when a plan has no Lead; Leads off the Supervisor (SLP.md, lead.md).
+    // One owner per scope: Peers hang off a Lead; Leads off the Supervisor (SLP.md, lead.md).
     const callerRole = (await bb.sdk.threads.getPluginMetadata({ threadId: parentThreadId })).role;
-    if (role === "Peer" && callerRole === "Peer") throw new UsageError("Peers do not spawn Peers.");
+    if (role === "Peer" && callerRole !== "Lead") throw new UsageError("Only a Lead spawns Peers.");
     if (role === "Lead" && (callerRole === "Lead" || callerRole === "Peer")) {
       throw new UsageError("Leads and Peers do not spawn Leads.");
     }
@@ -310,7 +310,7 @@ export default async function plugin(bb: BbPluginApi) {
       },
       {
         name: "peer",
-        summary: "Spawn a Peer as your child thread (Lead, or Supervisor on a plan without a Lead)",
+        summary: "Spawn a Peer as your child thread (Lead only)",
         usage: "bb slp peer --model <id> --brief <file> --title <title> [--effort <level>] [--speed <id>] [--env <env-id|dir> | --worktree --project <id>]",
       },
       {

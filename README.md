@@ -4,7 +4,7 @@ Multi-agent orchestration on BB: a Supervisor oversees Leads, each Lead coordina
 
 - `orchestration/`: the method. `SLP.md` (workflow), `roles/` (one instruction file per role), `templates/` (PLAN, brief), `ledger.md` (append-only log; rules only, no entries), `anti-pattern.md` (mistakes seen on real runs and what to do instead), `AGENTS.md` (the guide for agents).
 - `plugins/slp/`: the `bb slp lead|peer|tell|heartbeat` plugin. It only spawns and messages threads with the right flags and checks who spawns whom.
-- `.agents/skills/`: `better-slp` (improve SLP from real runs), `to-tickets` (Leads), `tdd` (Peers that write code) and `frontend` (Peers that build UI).
+- `.agents/skills/`: `better-slp` (improve SLP from real runs), `to-tickets` (Leads), `dual-review` (Leads), `tdd` (Peers that write code) and `frontend` (Peers that build UI).
 - `AGENTS.md`: routes a thread to its role file by the brief's first line.
 
 ## Setup

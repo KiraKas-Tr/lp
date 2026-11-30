@@ -34,7 +34,7 @@ Not yet seen in the ledger.
 ### 6. A feedback-driven trial run as a delegated project
 - Looks like: every step produces something the requester must look at and judge by feel, and each of those turns crosses Supervisor, Lead and Peer.
 - Cost here: PLAN-AI, three days, one of six issues closed; the useful results all came from the requester asking for a real artifact (2026-11-30).
-- Instead: the Supervisor runs the trial itself and shows the result. A Lead starts once the direction is settled; a plan with one writer at a time has no Lead at all.
+- Instead: the Supervisor runs the trial itself and shows the result. A Lead starts once the direction is settled.
 
 ## Delegating
 
