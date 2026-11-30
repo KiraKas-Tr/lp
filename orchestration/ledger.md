@@ -1,6 +1,6 @@
 # SLP ledger
 
-Log for the main agent (Supervisor), with two uses: recovery after an interruption (machine restart, crashed or stopped thread, lost context) shows each agent's last checkpoint and where to resume; `lesson` lines record what Better-SLP (`.agents/skills/better-slp`) found when observing SLP on real tasks. Goals, decisions and live issue status stay in `PLAN.md` and issues; the ledger only points at them.
+Log for the main agent (Supervisor), with two uses: recovery after an interruption (machine restart, crashed or stopped thread, lost context) shows each agent's last checkpoint and where to resume; `lesson` lines record what Better-SLP (`.agents/skills/better-slp`) found when observing SLP on real tasks; the ones that repeat are distilled into [the anti-patterns](anti-pattern.md). Goals, decisions and live issue status stay in `PLAN.md` and issues; the ledger only points at them.
 
 ## Rules for the Supervisor and Leads
 Peers do not write here; their Lead logs their checkpoints.

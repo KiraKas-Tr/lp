@@ -71,33 +71,27 @@ Iterate until the user approves the breakdown.
 
 ### 5. Publish the tickets to the configured tracker
 
-Publish the approved tickets. **How** depends on the configured tracker; the tickets are the same either way, only the shape of the blocking edges changes:
+Publish the approved tickets with one call. Write them to a JSON file outside the repo, then run the script; it orders them blockers first, fills in each "Blocked by" with the real file or issue number, and prints the frontier.
 
-- **Local files** → write one file per ticket under `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` in dependency order (blockers first). Each file's "Blocked by" lists the numbers/titles it depends on. Use the per-ticket file template below: one ticket per file, never a single combined file.
-- **A real issue tracker (GitHub, Linear, …)** → publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. Use the platform's native blocking relationship where it has one; otherwise set each ticket's "Blocked by" to the blocking issues. If the source was an existing issue, make each ticket its sub-issue. Apply the labels your brief or plan names.
+```sh
+python <skill dir>/scripts/tickets.py TICKETS.json --local [REPO ROOT]
+python <skill dir>/scripts/tickets.py TICKETS.json --github OWNER/REPO [--label NAME ...] [--parent NUMBER] [--dry-run]
+```
+
+```json
+{"feature": "live-discovery",
+ "tickets": [
+  {"key": "search", "title": "...", "what": "the end-to-end behaviour, from the user's perspective", "criteria": ["...", "..."], "blocked_by": []},
+  {"key": "apify", "title": "...", "what": "...", "criteria": ["..."], "blocked_by": ["search"]}]}
+```
+
+- `--local` writes one file per ticket under `.scratch/<feature>/issues/<NN>-<slug>.md`, with Status, Owner, Evidence and Next lines the owner keeps current. It refuses a folder that already has tickets.
+- `--github` creates one issue per ticket with the labels your brief or plan names. `--parent` puts each under the source issue (as a sub-issue where GitHub allows it). Run `--dry-run` first. If a create fails part-way, the script lists what exists: publish the rest from a file with only the remaining tickets, do not rerun the whole file.
+- A bad file (unknown blocker, a cycle, a ticket without criteria) exits 2 and publishes nothing.
+
+For any other tracker, publish by hand in the same order, one issue per ticket, using the platform's native blocking relationship where it has one and the template below.
 
 Do NOT close or modify any parent issue.
-
-<local-ticket-template>
-
-# <NN>: <Ticket title>
-
-**What to build:** the end-to-end behaviour this ticket makes work, from the user's perspective, not a layer-by-layer implementation list.
-
-**Blocked by:** the numbers/titles of the tickets that gate this one, or "None (can start immediately)".
-
-**Status:** ready
-
-**Owner:** unassigned
-
-**Evidence:** none yet
-
-**Next:** claim when unblocked
-
-- [ ] Acceptance criterion 1
-- [ ] Acceptance criterion 2
-
-</local-ticket-template>
 
 <issue-template>
 

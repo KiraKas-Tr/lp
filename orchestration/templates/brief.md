@@ -21,10 +21,10 @@ Open to challenge with evidence.
 - <choice> (reason: ...)
 
 ## Scope
-Peer brief (this line only): you own <files / module>. Read anything; edit only what you own. If evidence points outside that boundary, say so in your reply with the evidence and the decision to reconsider.
+Peer brief (this line only): your role is <explore | write | review (read-only) | verify (read-only)>; you own <files / module>. Read anything; edit only what you own. If evidence points outside that boundary, say so in your reply with the evidence and the decision to reconsider.
 Lead brief (this line only): you own `PLAN.md` in the target repo; see it for goal, outcome, and key decisions.
 
 ## Done when
 - Correctness: <how it is checked: test, command, observable behavior, metric>
 - Architecture: <what later slices need to be able to do; how to check that across the affected parts. Require a particular design only if it is a hard constraint above.>
-- Peer brief only: Output: <the one result to return, e.g. a commit, or a table plus a one-line verdict>. Budget: <what the Peer can count: runs, attempts, files>.
+- Peer brief only: Output: <the one result to return, e.g. a working change with its list of changed files, or a table plus a one-line verdict>. Budget: <what the Peer can count: runs, attempts, files>.

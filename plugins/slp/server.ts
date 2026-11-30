@@ -20,24 +20,26 @@ const HEARTBEAT_DEFAULT_HOURS = 8;
 const HEARTBEAT_KEY = "heartbeat:";
 type Heartbeat = { everyMinutes: number; nextAt: number; until: number };
 
-// orchestration/roles/lead.md "Heartbeat" and supervisor.md "Watch mode".
+// orchestration/roles/lead.md "Heartbeat"; the Supervisor tick is self-contained.
 const HEARTBEAT_PROMPT: Record<"Lead" | "Supervisor", string> = {
   Lead: "[SLP heartbeat] Read the latest output and issue of every running Peer and redirect any drift now. If all is on track, end this turn without a reply. Run `bb slp heartbeat off` when no Peer is running.",
   Supervisor:
-    "[SLP heartbeat] Watch tick: follow the watch mode steps in your Supervisor instructions. If nothing is found, end this turn without a reply.",
+    "[SLP heartbeat] Read the new log of each Lead or Peer you started and of its running Peers against `PLAN.md` Key decisions. Look for a key decision broken, the same tool failure repeating, or a thread waiting on a dead or blocked one, and tell its owner. If nothing is found, end this turn without a reply. Run `bb slp heartbeat off` when nothing is running.",
 };
 
 const USAGE = `Usage:
   bb slp lead --model <id> --brief <file> [--env <env-id|dir>]
-  bb slp peer --model <id> --brief <file> --title <title> [--env <env-id|dir> | --worktree --project <id>]
+  bb slp peer --model <id> --brief <file> --title <title> [--effort <level>] [--speed <id>] [--env <env-id|dir> | --worktree --project <id>]
   bb slp tell <thread-id> (--file <path> | <message...>) [--steer]
   bb slp heartbeat (--every <minutes> [--hours <n>] | off)
 
-The brief must start with "Role: Lead" + "Name: <name>", or "Role: Peer".
+The brief must start with "Role: Lead" + "Name: <name>", or "Role: Peer". A Lead is titled
+"<name>: <the brief's '# Brief:' heading>"; its name must not belong to another Lead that is not archived.
 Leads run on pi, Peers on their model's provider, as children of the calling thread; they wake you
 after every turn. Without --env the child uses your
 environment. tell queues behind an active turn; --steer joins it instead.
-Only a Lead spawns Peers; Leads and Peers do not spawn Leads.
+A Lead or the Supervisor spawns Peers; Leads and Peers do not spawn Leads.
+--effort is the reasoning level and --speed the speed option the Peer model lists (bb provider models).
 heartbeat wakes the calling Supervisor or Lead every <minutes> while it is idle, for
 <n> hours (default ${HEARTBEAT_DEFAULT_HOURS}) or until off or the thread is archived.`;
 
@@ -48,7 +50,7 @@ type Flags = { positional: string[]; values: Map<string, string>; switches: Set<
 
 const ALLOWED: Record<Command, { values: string[]; switches: string[] }> = {
   lead: { values: ["model", "brief", "env"], switches: ["help"] },
-  peer: { values: ["model", "brief", "title", "env", "project"], switches: ["worktree", "help"] },
+  peer: { values: ["model", "brief", "title", "env", "project", "effort", "speed"], switches: ["worktree", "help"] },
   tell: { values: ["file"], switches: ["steer", "help"] },
   heartbeat: { values: ["every", "hours"], switches: ["help"] },
 };
@@ -125,8 +127,8 @@ async function readText(path: string, ctx: PluginCliContext): Promise<string> {
   return text;
 }
 
-/** Checks the brief's header (templates/brief.md) and returns the Lead name, if any. */
-function checkBrief(brief: string, role: "Lead" | "Peer"): string | null {
+/** Checks the brief's header (templates/brief.md) and returns the Lead's name and task, if any. */
+function checkBrief(brief: string, role: "Lead" | "Peer"): { name: string; task: string } | null {
   const lines = brief.split(/\r?\n/).map((line) => line.trim());
   if (lines[0] !== `Role: ${role}`) {
     throw new UsageError(`The brief's first line must be "Role: ${role}".`);
@@ -134,7 +136,11 @@ function checkBrief(brief: string, role: "Lead" | "Peer"): string | null {
   if (role === "Peer") return null;
   const name = /^Name:\s*(\S.*)$/.exec(lines[1] ?? "")?.[1]?.trim();
   if (!name || name.startsWith("<")) throw new UsageError('A Lead brief\'s second line must be "Name: <name>".');
-  return name;
+  const task = lines.map((line) => /^#\s*Brief:\s*(\S.*)$/.exec(line)?.[1]?.trim()).find((t) => t && !t.startsWith("<"));
+  if (!task) {
+    throw new UsageError('A Lead brief needs a "# Brief: <short title>" heading: the thread is titled "<name>: <short title>".');
+  }
+  return { name, task };
 }
 
 export default async function plugin(bb: BbPluginApi) {
@@ -175,27 +181,47 @@ export default async function plugin(bb: BbPluginApi) {
     return { projectId: owner?.id ?? caller.projectId, environment: { type: "host" as const, hostId, workspace } };
   }
 
+  // supervisor.md "Lead names": two live Leads never share a name. Titles are "<name>: <task>" (older: "Lead <name>").
+  async function requireFreeName(name: string) {
+    const live = await bb.sdk.threads.list({ hasParent: true, archived: false, includeHidden: true, limit: 200 });
+    const wanted = name.toLowerCase();
+    for (const thread of live) {
+      const title = (thread.title ?? "").toLowerCase();
+      if (!title.startsWith(`${wanted}:`) && title !== `lead ${wanted}`) continue;
+      const meta = await bb.sdk.threads.getPluginMetadata({ threadId: thread.id });
+      if (meta.role === "Lead") {
+        throw new UsageError(`A Lead named ${name} already exists (${thread.id}). Pick another name from the list, or archive that Lead first.`);
+      }
+    }
+  }
+
   async function spawn(role: "Lead" | "Peer", flags: Flags, ctx: PluginCliContext) {
     if (flags.positional.length > 0) throw new UsageError(`Unexpected argument: ${flags.positional[0]}`);
     const parentThreadId = callerThread(ctx);
-    // One owner per scope: Peers hang off a Lead, Leads off the Supervisor (SLP.md, lead.md).
+    // One owner per scope: Peers hang off a Lead, or off the Supervisor when a plan has no Lead; Leads off the Supervisor (SLP.md, lead.md).
     const callerRole = (await bb.sdk.threads.getPluginMetadata({ threadId: parentThreadId })).role;
-    if (role === "Peer" && callerRole !== "Lead") throw new UsageError("Only a Lead spawns Peers.");
+    if (role === "Peer" && callerRole === "Peer") throw new UsageError("Peers do not spawn Peers.");
     if (role === "Lead" && (callerRole === "Lead" || callerRole === "Peer")) {
       throw new UsageError("Leads and Peers do not spawn Leads.");
     }
     const requested = required(flags, "model");
     const target = role === "Lead" ? { providerId: "pi", model: requested } : resolvePeerModel(requested);
     const brief = await readText(required(flags, "brief"), ctx);
-    const name = checkBrief(brief, role);
-    const title = role === "Lead" ? `Lead ${name}` : required(flags, "title");
+    const lead = checkBrief(brief, role);
+    const name = lead?.name;
+    if (name) await requireFreeName(name);
+    const title = lead ? `${lead.name}: ${lead.task}` : required(flags, "title");
     const { projectId, environment } = await environmentFor(flags, parentThreadId, ctx);
+    const effort = flags.values.get("effort");
+    const speed = flags.values.get("speed");
 
     const child = await bb.sdk.threads.spawn({
       projectId,
       environment,
       providerId: target.providerId,
       model: target.model,
+      ...(effort ? { reasoningLevel: effort } : {}),
+      ...(speed ? { sessionOptions: { speed } } : {}),
       title,
       prompt: brief,
       parentThreadId,
@@ -284,8 +310,8 @@ export default async function plugin(bb: BbPluginApi) {
       },
       {
         name: "peer",
-        summary: "Spawn a Peer as your child thread (Lead only)",
-        usage: "bb slp peer --model <id> --brief <file> --title <title> [--env <env-id|dir> | --worktree --project <id>]",
+        summary: "Spawn a Peer as your child thread (Lead, or Supervisor on a plan without a Lead)",
+        usage: "bb slp peer --model <id> --brief <file> --title <title> [--effort <level>] [--speed <id>] [--env <env-id|dir> | --worktree --project <id>]",
       },
       {
         name: "tell",

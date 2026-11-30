@@ -24,5 +24,5 @@ Run in a thread that took no part in the observed task. Stay read-only on target
 
 ## Report
 - To Kira: findings with thread references, good patterns, mechanism verdicts, and the smallest proposed change for each real problem, preferring removal. Each finding states its impact, expected outcome, the boundary of the fix, and how a later run will show it worked.
-- Append one `lesson` line per finding to `orchestration/ledger.md` (see its labels).
+- Append one `lesson` line per finding to `orchestration/ledger.md` (see its labels). When a lesson repeats or generalizes, add or update its entry in `orchestration/anti-pattern.md`; remove an entry a rule or tool has made impossible.
 - Edit SLP only after Kira approves. Record which signal the change should remove; on the next run, if the signal persists, propose reverting it. A passing check only shows the change ran; only a comparable later task shows SLP improved.
