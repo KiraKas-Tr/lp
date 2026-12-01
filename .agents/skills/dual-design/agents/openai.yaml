@@ -1,0 +1,5 @@
+interface:
+  display_name: "Dual design"
+  short_description: "Two models design independently in parallel, side by side"
+policy:
+  allow_implicit_invocation: false

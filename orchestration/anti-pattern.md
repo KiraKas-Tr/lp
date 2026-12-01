@@ -1,6 +1,6 @@
-# SLP anti-patterns
+# LP anti-patterns
 
-Ways SLP work went wrong while every single task looked fine. The `lesson` lines in [the ledger](ledger.md) are the evidence; this file is what to do differently. Better-SLP keeps it: an entry is added when a lesson repeats or generalizes, and removed when a rule or tool makes it impossible.
+Ways LP work went wrong while every single task looked fine. The `lesson` lines in [the ledger](ledger.md) are the evidence; this file is what to do differently. Better-LP keeps it: an entry is added when a lesson repeats or generalizes, and removed when a rule or tool makes it impossible.
 
 Each entry: what it looks like, what it cost, what to do instead.
 
@@ -32,9 +32,9 @@ Not yet seen in the ledger.
 - Instead: put it in Assumptions before handoff; the first slice checks the riskiest one.
 
 ### 6. A feedback-driven trial run as a delegated project
-- Looks like: every step produces something the requester must look at and judge by feel, and each of those turns crosses Supervisor, Lead and Peer.
+- Looks like: every step produces something the requester must look at and judge by feel, and each of those turns gets buried under full ticketed slices and review rounds.
 - Cost here: PLAN-AI, three days, one of six issues closed; the useful results all came from the requester asking for a real artifact (2026-11-30).
-- Instead: the Supervisor runs the trial itself and shows the result. A Lead starts once the direction is settled.
+- Instead: run the trial directly (or via `dual-design` for an open choice) and show the artifact first; slice and build only once the direction is settled.
 
 ## Delegating
 
@@ -46,7 +46,7 @@ Not yet seen in the ledger.
 ### 8. A decision that lives outside the plan
 - Looks like: a requirement stated in chat or a side document, or a requester's direction passed on as "a challenge to weigh".
 - Cost here: a UI reference kept only in a design brief was skipped while "all acceptance checks pass"; a provider choice was overruled by the Lead (2026-11-20).
-- Instead: the Supervisor settles it with the requester and writes it under Key decisions; final verification checks each key decision, not only the listed checks.
+- Instead: settle it with Kira and write it under `PLAN.md` Key decisions; final verification checks each key decision, not only the listed checks.
 
 ### 9. One Peer holding a whole feature
 - Looks like: a task that bundles measure, cause, fix and new checks, with a direction left open.
@@ -68,7 +68,7 @@ Not yet seen in the ledger.
 ### 12. Trusting silence
 - Looks like: reassigning write access because the old writer went quiet; assuming a finished child reported back; assuming a message was delivered.
 - Cost here: overlapping edits from two writers; a finished result never surfaced; every message lost to a stdin quirk (2026-11-20).
-- Instead: get an explicit stop confirmation with changed files; spawn and message only through `bb slp`.
+- Instead: get an explicit stop confirmation with changed files; spawn and message only through `bb lp`.
 
 ## Verifying
 

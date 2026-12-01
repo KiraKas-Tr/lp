@@ -1,11 +1,11 @@
-// bb-plugin-slp — `bb slp` spawns SLP Leads and Peers as child threads of the
-// calling thread and messages them, so agents never hand-assemble the flags in
-// orchestration/SLP.md and orchestration/roles/lead.md.
+// bb-plugin-lp — `bb lp` spawns LP Peers as child threads of the calling Lead
+// thread and messages them, so agents never hand-assemble the flags in
+// orchestration/roles/lead.md.
 import { readFile } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
 import type { BbPluginApi, PluginCliContext } from "@get-bb/plugin-sdk";
 
-// Peer model flag -> provider and that provider's model id. Leads run on pi.
+// Peer model flag -> provider and that provider's model id.
 // `devin/<id>` runs on provider devin; other model ids run on pi.
 function resolvePeerModel(requested: string): { providerId: string; model: string } {
   if (requested.startsWith("devin/")) {
@@ -20,36 +20,29 @@ const HEARTBEAT_DEFAULT_HOURS = 8;
 const HEARTBEAT_KEY = "heartbeat:";
 type Heartbeat = { everyMinutes: number; nextAt: number; until: number };
 
-// orchestration/roles/lead.md "Heartbeat"; the Supervisor tick is self-contained.
-const HEARTBEAT_PROMPT: Record<"Lead" | "Supervisor", string> = {
-  Lead: "[SLP heartbeat] Read the latest output and issue of every running Peer and redirect any drift now. If all is on track, end this turn without a reply. Run `bb slp heartbeat off` when no Peer is running.",
-  Supervisor:
-    "[SLP heartbeat] Read the new log of each Lead or Peer you started and of its running Peers against `PLAN.md` Key decisions. Look for a key decision broken, the same tool failure repeating, or a thread waiting on a dead or blocked one, and tell its owner. If nothing is found, end this turn without a reply. Run `bb slp heartbeat off` when nothing is running.",
-};
+const HEARTBEAT_PROMPT =
+  "[LP heartbeat] Read the latest output and issue of every running Peer and redirect any drift now. If all is on track, end this turn without a reply. Run `bb lp heartbeat off` when no Peer is running.";
 
 const USAGE = `Usage:
-  bb slp lead --model <id> --brief <file> [--env <env-id|dir>]
-  bb slp peer --model <id> --brief <file> --title <title> [--effort <level>] [--speed <id>] [--env <env-id|dir> | --worktree --project <id>]
-  bb slp tell <thread-id> (--file <path> | <message...>) [--steer]
-  bb slp heartbeat (--every <minutes> [--hours <n>] | off)
+  bb lp peer --brief <file> --title <title> [--model <id>] [--effort <level>] [--speed <id>] [--env <env-id|dir> | --worktree --project <id>]
+  bb lp tell <thread-id> (--file <path> | <message...>) [--steer]
+  bb lp heartbeat (--every <minutes> [--hours <n>] | off)
 
-The brief must start with "Role: Lead" + "Name: <name>", or "Role: Peer". A Lead is titled
-"<name>: <the brief's '# Brief:' heading>"; its name must not belong to another Lead that is not archived.
-Leads run on pi, Peers on their model's provider, as children of the calling thread; they wake you
-after every turn. Without --env the child uses your
-environment. tell queues behind an active turn; --steer joins it instead.
-Only a Lead spawns Peers; Leads and Peers do not spawn Leads.
+The brief must start with "Role: Peer". Peers run as children of the calling Lead thread and wake
+you after every turn. Omit --model to use the project default. Without --env the child uses your
+environment; --worktree needs --project <target repo's BB project id>.
+tell queues behind an active turn; --steer joins it instead.
+Peers do not spawn Peers or run a heartbeat.
 --effort is the reasoning level and --speed the speed option the Peer model lists (bb provider models).
-heartbeat wakes the calling Supervisor or Lead every <minutes> while it is idle, for
+heartbeat wakes the calling Lead every <minutes> while it is idle, for
 <n> hours (default ${HEARTBEAT_DEFAULT_HOURS}) or until off or the thread is archived.`;
 
 class UsageError extends Error {}
 
-type Command = "lead" | "peer" | "tell" | "heartbeat";
+type Command = "peer" | "tell" | "heartbeat";
 type Flags = { positional: string[]; values: Map<string, string>; switches: Set<string> };
 
 const ALLOWED: Record<Command, { values: string[]; switches: string[] }> = {
-  lead: { values: ["model", "brief", "env"], switches: ["help"] },
   peer: { values: ["model", "brief", "title", "env", "project", "effort", "speed"], switches: ["worktree", "help"] },
   tell: { values: ["file"], switches: ["steer", "help"] },
   heartbeat: { values: ["every", "hours"], switches: ["help"] },
@@ -95,7 +88,7 @@ function required(flags: Flags, name: string): string {
 }
 
 function callerThread(ctx: PluginCliContext): string {
-  if (!ctx.threadId) throw new UsageError("Run bb slp from an agent thread: the child is parented to it.");
+  if (!ctx.threadId) throw new UsageError("Run bb lp from an agent thread: the child is parented to it.");
   return ctx.threadId;
 }
 
@@ -127,20 +120,12 @@ async function readText(path: string, ctx: PluginCliContext): Promise<string> {
   return text;
 }
 
-/** Checks the brief's header (templates/brief.md) and returns the Lead's name and task, if any. */
-function checkBrief(brief: string, role: "Lead" | "Peer"): { name: string; task: string } | null {
-  const lines = brief.split(/\r?\n/).map((line) => line.trim());
-  if (lines[0] !== `Role: ${role}`) {
-    throw new UsageError(`The brief's first line must be "Role: ${role}".`);
+/** Checks the Peer brief header (templates/brief.md). */
+function checkPeerBrief(brief: string): void {
+  const firstLine = brief.split(/\r?\n/)[0]?.trim();
+  if (firstLine !== "Role: Peer") {
+    throw new UsageError('The brief\'s first line must be "Role: Peer".');
   }
-  if (role === "Peer") return null;
-  const name = /^Name:\s*(\S.*)$/.exec(lines[1] ?? "")?.[1]?.trim();
-  if (!name || name.startsWith("<")) throw new UsageError('A Lead brief\'s second line must be "Name: <name>".');
-  const task = lines.map((line) => /^#\s*Brief:\s*(\S.*)$/.exec(line)?.[1]?.trim()).find((t) => t && !t.startsWith("<"));
-  if (!task) {
-    throw new UsageError('A Lead brief needs a "# Brief: <short title>" heading: the thread is titled "<name>: <short title>".');
-  }
-  return { name, task };
 }
 
 export default async function plugin(bb: BbPluginApi) {
@@ -172,8 +157,6 @@ export default async function plugin(bb: BbPluginApi) {
       return { projectId: project, environment: { type: "host" as const, hostId, workspace } };
     }
     const path = callerPath(env!, ctx);
-    // File the child under the project that owns this directory, e.g. a Lead for Clipper-Studio
-    // spawned from home belongs to Clipper-Studio; other directories stay in the caller's project.
     const owner = (await bb.sdk.projects.list()).find((p) =>
       p.sources.some((s) => s.hostId === hostId && samePath(s.path, path)),
     );
@@ -181,36 +164,16 @@ export default async function plugin(bb: BbPluginApi) {
     return { projectId: owner?.id ?? caller.projectId, environment: { type: "host" as const, hostId, workspace } };
   }
 
-  // supervisor.md "Lead names": two live Leads never share a name. Titles are "<name>: <task>" (older: "Lead <name>").
-  async function requireFreeName(name: string) {
-    const live = await bb.sdk.threads.list({ hasParent: true, archived: false, includeHidden: true, limit: 200 });
-    const wanted = name.toLowerCase();
-    for (const thread of live) {
-      const title = (thread.title ?? "").toLowerCase();
-      if (!title.startsWith(`${wanted}:`) && title !== `lead ${wanted}`) continue;
-      const meta = await bb.sdk.threads.getPluginMetadata({ threadId: thread.id });
-      if (meta.role === "Lead") {
-        throw new UsageError(`A Lead named ${name} already exists (${thread.id}). Pick another name from the list, or archive that Lead first.`);
-      }
-    }
-  }
-
-  async function spawn(role: "Lead" | "Peer", flags: Flags, ctx: PluginCliContext) {
+  async function spawnPeer(flags: Flags, ctx: PluginCliContext) {
     if (flags.positional.length > 0) throw new UsageError(`Unexpected argument: ${flags.positional[0]}`);
     const parentThreadId = callerThread(ctx);
-    // One owner per scope: Peers hang off a Lead; Leads off the Supervisor (SLP.md, lead.md).
     const callerRole = (await bb.sdk.threads.getPluginMetadata({ threadId: parentThreadId })).role;
-    if (role === "Peer" && callerRole !== "Lead") throw new UsageError("Only a Lead spawns Peers.");
-    if (role === "Lead" && (callerRole === "Lead" || callerRole === "Peer")) {
-      throw new UsageError("Leads and Peers do not spawn Leads.");
-    }
-    const requested = required(flags, "model");
-    const target = role === "Lead" ? { providerId: "pi", model: requested } : resolvePeerModel(requested);
+    if (callerRole === "Peer") throw new UsageError("Peers do not spawn Peers.");
+    const requested = flags.values.get("model");
+    const target = requested ? resolvePeerModel(requested) : null;
     const brief = await readText(required(flags, "brief"), ctx);
-    const lead = checkBrief(brief, role);
-    const name = lead?.name;
-    if (name) await requireFreeName(name);
-    const title = lead ? `${lead.name}: ${lead.task}` : required(flags, "title");
+    checkPeerBrief(brief);
+    const title = required(flags, "title");
     const { projectId, environment } = await environmentFor(flags, parentThreadId, ctx);
     const effort = flags.values.get("effort");
     const speed = flags.values.get("speed");
@@ -218,8 +181,7 @@ export default async function plugin(bb: BbPluginApi) {
     const child = await bb.sdk.threads.spawn({
       projectId,
       environment,
-      providerId: target.providerId,
-      model: target.model,
+      ...(target ? { providerId: target.providerId, model: target.model } : {}),
       ...(effort ? { reasoningLevel: effort } : {}),
       ...(speed ? { sessionOptions: { speed } } : {}),
       title,
@@ -227,9 +189,10 @@ export default async function plugin(bb: BbPluginApi) {
       parentThreadId,
       parentNotifications: "auto",
       senderThreadId: parentThreadId,
-      pluginMetadata: { role, ...(name ? { name } : {}) },
+      pluginMetadata: { role: "Peer" },
     });
-    return `Spawned ${title}: ${child.id} (${target.providerId}, requested ${target.model}).`;
+    const modelInfo = target ? `${target.providerId}, requested ${target.model}` : "project default";
+    return `Spawned ${title}: ${child.id} (${modelInfo}).`;
   }
 
   async function tell(flags: Flags, ctx: PluginCliContext) {
@@ -243,9 +206,9 @@ export default async function plugin(bb: BbPluginApi) {
       throw new UsageError("No message. Write it to a file and pass --file <path>; stdin is not read.");
     }
     const sender = callerThread(ctx);
-    // Leads and Peers read messages as coming from their requester, not from another agent.
+    // Peers read messages as coming from their requester, not from another agent.
     const targetRole = (await bb.sdk.threads.getPluginMetadata({ threadId })).role;
-    const fromRequester = targetRole === "Lead" || targetRole === "Peer";
+    const fromRequester = targetRole === "Peer";
     const result = await bb.sdk.threads.send({
       threadId,
       input: [{ type: "text", text, mentions: [] }],
@@ -272,11 +235,11 @@ export default async function plugin(bb: BbPluginApi) {
     const now = Date.now();
     const row: Heartbeat = { everyMinutes, nextAt: now + everyMinutes * 60_000, until: now + hours * 3_600_000 };
     await bb.storage.kv.set(key, row);
-    return `Heartbeat every ${everyMinutes} min for ${hours} h. Stop it with: bb slp heartbeat off`;
+    return `Heartbeat every ${everyMinutes} min for ${hours} h. Stop it with: bb lp heartbeat off`;
   }
 
   // A tick only wakes an idle thread: a busy one is already awake, and queueing would stack ticks.
-  bb.background.schedule("slp-heartbeat", "* * * * *", async () => {
+  bb.background.schedule("lp-heartbeat", "* * * * *", async () => {
     for (const key of await bb.storage.kv.list(HEARTBEAT_KEY)) {
       try {
         const row = await bb.storage.kv.get<Heartbeat>(key);
@@ -290,9 +253,11 @@ export default async function plugin(bb: BbPluginApi) {
         if (now < row.nextAt) continue;
         await bb.storage.kv.set(key, { ...row, nextAt: now + row.everyMinutes * 60_000 });
         if (thread.status !== "idle") continue;
-        const { role } = await bb.sdk.threads.getPluginMetadata({ threadId });
-        const text = HEARTBEAT_PROMPT[role === "Lead" ? "Lead" : "Supervisor"];
-        await bb.sdk.threads.send({ threadId, input: [{ type: "text", text, mentions: [] }], mode: "queue-if-active" });
+        await bb.sdk.threads.send({
+          threadId,
+          input: [{ type: "text", text: HEARTBEAT_PROMPT, mentions: [] }],
+          mode: "queue-if-active",
+        });
       } catch {
         // One failing thread must not block other scheduled heartbeats in the same tick.
       }
@@ -300,34 +265,29 @@ export default async function plugin(bb: BbPluginApi) {
   });
 
   bb.cli.register({
-    name: "slp",
-    summary: "Spawn SLP Leads/Peers and message them",
+    name: "lp",
+    summary: "Spawn LP Peers and message them",
     commands: [
-      {
-        name: "lead",
-        summary: "Spawn a Lead as your child thread (not from a Lead or Peer)",
-        usage: "bb slp lead --model <id> --brief <file> [--env <env-id|dir>]",
-      },
       {
         name: "peer",
         summary: "Spawn a Peer as your child thread (Lead only)",
-        usage: "bb slp peer --model <id> --brief <file> --title <title> [--effort <level>] [--speed <id>] [--env <env-id|dir> | --worktree --project <id>]",
+        usage: "bb lp peer --brief <file> --title <title> [--model <id>] [--effort <level>] [--speed <id>] [--env <env-id|dir> | --worktree --project <id>]",
       },
       {
         name: "tell",
-        summary: "Message an SLP thread (Supervisor, Lead or Peer)",
-        usage: "bb slp tell <thread-id> (--file <path> | <message...>) [--steer]",
+        summary: "Message an LP thread (Lead or Peer)",
+        usage: "bb lp tell <thread-id> (--file <path> | <message...>) [--steer]",
       },
       {
         name: "heartbeat",
-        summary: "Wake yourself on a cadence while idle (Supervisor or Lead)",
-        usage: "bb slp heartbeat (--every <minutes> [--hours <n>] | off)",
+        summary: "Wake yourself on a cadence while idle (Lead only)",
+        usage: "bb lp heartbeat (--every <minutes> [--hours <n>] | off)",
       },
     ],
     async run(argv, ctx) {
       const [command, ...rest] = argv;
       try {
-        if (command !== "lead" && command !== "peer" && command !== "tell" && command !== "heartbeat") {
+        if (command !== "peer" && command !== "tell" && command !== "heartbeat") {
           if (command === undefined || command === "help" || command === "--help") return { exitCode: 0, stdout: USAGE };
           return { exitCode: 1, stderr: `Unknown command: ${command}\n\n${USAGE}` };
         }
@@ -338,7 +298,7 @@ export default async function plugin(bb: BbPluginApi) {
             ? await tell(flags, ctx)
             : command === "heartbeat"
               ? await heartbeat(flags, ctx)
-              : await spawn(command === "lead" ? "Lead" : "Peer", flags, ctx);
+              : await spawnPeer(flags, ctx);
         return { exitCode: 0, stdout };
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
