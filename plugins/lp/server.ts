@@ -24,13 +24,13 @@ const HEARTBEAT_PROMPT =
   "[LP heartbeat] Read the latest output and issue of every running Peer and redirect any drift now. If all is on track, end this turn without a reply. Run `bb lp heartbeat off` when no Peer is running.";
 
 const USAGE = `Usage:
-  bb lp peer --brief <file> --title <title> [--model <id>] [--effort <level>] [--speed <id>] [--env <env-id|dir> | --worktree --project <id>]
+  bb lp peer --brief <file> --title <title> [--model <id>] [--effort <level>] [--speed <id>] [--env <env-id|dir> | --worktree [--project <id>]]
   bb lp tell <thread-id> (--file <path> | <message...>) [--steer]
   bb lp heartbeat (--every <minutes> [--hours <n>] | off)
 
 The brief must start with "Role: Peer". Peers run as children of the calling Lead thread and wake
 you after every turn. Omit --model to use the project default. Without --env the child uses your
-environment; --worktree needs --project <target repo's BB project id>.
+environment; --worktree defaults to your project (pass --project <id> for another BB project).
 tell queues behind an active turn; --steer joins it instead.
 Peers do not spawn Peers or run a heartbeat.
 --effort is the reasoning level and --speed the speed option the Peer model lists (bb provider models).
@@ -132,11 +132,9 @@ export default async function plugin(bb: BbPluginApi) {
   async function environmentFor(flags: Flags, callerId: string, ctx: PluginCliContext) {
     const env = flags.values.get("env");
     const project = flags.values.get("project");
-    if (flags.switches.has("worktree") && env !== undefined) throw new UsageError("Use --env or --worktree, not both.");
-    if (flags.switches.has("worktree") && project === undefined) {
-      throw new UsageError("--worktree needs --project <target repo's BB project id>.");
-    }
-    if (!flags.switches.has("worktree") && project !== undefined) throw new UsageError("--project is only for --worktree.");
+    const worktree = flags.switches.has("worktree");
+    if (worktree && env !== undefined) throw new UsageError("Use --env or --worktree, not both.");
+    if (!worktree && project !== undefined) throw new UsageError("--project is only for --worktree.");
     if (env !== undefined && /^env_[^\\/]+$/.test(env)) {
       const found = await bb.sdk.environments.get({ environmentId: env });
       return { projectId: found.projectId, environment: { type: "reuse" as const, environmentId: env } };
@@ -144,7 +142,7 @@ export default async function plugin(bb: BbPluginApi) {
 
     const caller = await bb.sdk.threads.get({ threadId: callerId });
     if (!caller.environmentId) throw new UsageError("Your thread has no environment; pass --env <env-id>.");
-    if (env === undefined && project === undefined) {
+    if (env === undefined && !worktree) {
       return {
         projectId: caller.projectId,
         environment: { type: "reuse" as const, environmentId: caller.environmentId },
@@ -152,9 +150,9 @@ export default async function plugin(bb: BbPluginApi) {
     }
     // New workspaces run on the caller's machine.
     const { hostId } = await bb.sdk.environments.get({ environmentId: caller.environmentId });
-    if (project !== undefined) {
+    if (worktree) {
       const workspace = { type: "managed-worktree" as const, baseBranch: { kind: "default" as const } };
-      return { projectId: project, environment: { type: "host" as const, hostId, workspace } };
+      return { projectId: project ?? caller.projectId, environment: { type: "host" as const, hostId, workspace } };
     }
     const path = callerPath(env!, ctx);
     const owner = (await bb.sdk.projects.list()).find((p) =>
@@ -271,7 +269,7 @@ export default async function plugin(bb: BbPluginApi) {
       {
         name: "peer",
         summary: "Spawn a Peer as your child thread (Lead only)",
-        usage: "bb lp peer --brief <file> --title <title> [--model <id>] [--effort <level>] [--speed <id>] [--env <env-id|dir> | --worktree --project <id>]",
+        usage: "bb lp peer --brief <file> --title <title> [--model <id>] [--effort <level>] [--speed <id>] [--env <env-id|dir> | --worktree [--project <id>]]",
       },
       {
         name: "tell",
