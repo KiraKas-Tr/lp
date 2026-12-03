@@ -42,6 +42,6 @@ Present Option A and Option B with the comparison, design doc paths, and (in UI 
 
 After the choice:
 
-1. Write the settled `<spec>.md` beside `PLAN.md` in the target repo (uncommitted, matching `*.md` gitignore) from the chosen proposal (or combined parts, noting what came from where and why). Record its non-negotiable contracts and constraints in `PLAN.md` Key decisions and link `<spec>.md` in `PLAN.md` Decisions (if in LP).
+1. Write the settled spec to `specs/<topic>.md` in the target repo (uncommitted, matching `*.md` gitignore) from the chosen proposal (or combined parts, noting what came from where and why). Keep one focused file per feature, screen, or concern (e.g. `specs/architecture.md`, `specs/fast-review-ui.md`) rather than stuffing unrelated designs into one monolithic file. Record its non-negotiable contracts and constraints in `PLAN.md` Key decisions and link the spec file in `PLAN.md` Decisions (if in LP).
 2. In UI mode, stop preview servers and remove the throwaway worktrees/copies. Never promote throwaway prototype code directly into the working checkout.
-3. Move from `<spec>.md` into planning and slicing (`PLAN.md` / `to-tickets`), then implement cleanly from scratch against the spec.
+3. Move from `specs/<topic>.md` into planning and slicing (`PLAN.md` / `to-tickets`), then implement cleanly from scratch against only the relevant `specs/*.md` files.
