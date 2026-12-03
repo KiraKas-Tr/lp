@@ -2,7 +2,6 @@ Role: Peer
 Role instructions: Read <absolute path to orchestration/roles/peer.md in the home repo> before acting.
 Skills: <absolute paths to SKILL.md files to follow, as assigned; omit if none>
 Target repo: <absolute path>
-Shared plan: <absolute path to PLAN.md in the original checkout>
 Issue: <ticket in original checkout or tracker>
 
 # Brief: <short title>

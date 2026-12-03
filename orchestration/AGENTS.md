@@ -13,7 +13,7 @@ A thread Kira starts without a `Role: Peer` line is a Lead. Read your role file 
 | You are | Read | Then |
 |---|---|---|
 | Lead (default, or `Role: Lead`) | [roles/lead.md](roles/lead.md), [anti-pattern.md](anti-pattern.md) | decide there whether the work uses LP at all |
-| Peer (`Role: Peer`) | [roles/peer.md](roles/peer.md) | the brief, the issue and the original plan; the brief sets your role for the task |
+| Peer (`Role: Peer`) | [roles/peer.md](roles/peer.md) | the brief and the issue (plus any `specs/*.md` it cites); the brief sets your role for the task |
 | Better-LP (Kira names `better-lp`) | `.agents/skills/better-lp/SKILL.md` in the home repo | observe from outside; you take no part in the task |
 
 In another repo or worktree, use the absolute paths your brief supplies.

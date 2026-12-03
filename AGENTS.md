@@ -15,7 +15,7 @@ Skills live in `.agents/skills/<name>/SKILL.md`. When a skill is named, read its
 
 Route by the first line of the incoming brief:
 
-- `Role: Peer` → read only `orchestration/roles/peer.md` for role instructions, then the brief, issue and original plan.
+- `Role: Peer` → read only `orchestration/roles/peer.md` for role instructions, then the brief and issue.
 - Default (any thread started by the user, or `Role: Lead`) → Lead: before doing work, read `orchestration/roles/lead.md` and `orchestration/anti-pattern.md` and decide there whether the work uses LP.
 
 In another repo or worktree, use the absolute role-instructions path supplied in the brief.
