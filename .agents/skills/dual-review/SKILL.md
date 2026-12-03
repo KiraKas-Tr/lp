@@ -31,7 +31,7 @@ Write one `<scratch>/prompt.md` from [references/templates.md](references/templa
 
 Run two fresh, independent read-only sessions on different model families (for example, GPT and Claude — and when possible, different from the model that made the work) using whatever parallel mechanism your environment provides (separate threads, Peers, subagents, or a runner script).
 
-Use short letter-only names (`gpt`, `claude`) for review files and browser sessions, and give each reviewer the task prompt from [references/templates.md](references/templates.md).
+Use short neutral names (`a`, `b`) for review files and browser sessions, and give each reviewer the task prompt from [references/templates.md](references/templates.md).
 
 If one reviewer fails (provider unavailable, browser fails to start), report it as failed and continue with one; never present one review as two. Afterwards, verify nothing outside the scratch directory changed (`git status` in the reviewed repo).
 
@@ -41,7 +41,7 @@ Read both reviews in full, then sort every finding:
 
 - **Both raised it:** accept it.
 - **One raised it:** check it against the code or screenshot. Accept it if the evidence holds, reject it with a one-line reason if not. Evidence decides, not severity.
-- **They contradict:** settle it with evidence (run the code, read the line, look at the pixels), not with a vote or prior intent.
+- **They contradict:** settle it with evidence (run the code, read the line, look at the pixels), not with a vote or prior intent. If evidence still leaves ambiguity, run at most one focused cross-check round sending only the conflicting points from A to B and B to A so each can rebut or concede before you decide.
 
 Run the review again only after substantial fixes, at most two rounds, with fresh output directories; past that, report what is left.
 

@@ -13,7 +13,7 @@ Only use `dual-design` when the choice is open and costly to reverse (a new prod
 
 ## 1. Freeze the problem brief
 
-Create an empty scratch directory outside the target repo and write one `<scratch>/prompt.md` from [references/templates.md](references/templates.md), identical for both designers: problem and goal, hard constraints, what is open, and inputs (repo paths for spec mode, or `ref-*.png` copies and target screen for UI mode). Do not include your own preferred solution, sketch, or hints about the other designer.
+Create an empty scratch directory outside the target repo and write one `<scratch>/prompt.md` from [references/templates.md](references/templates.md), identical for both designers: problem and goal, hard constraints, what is open, and inputs (repo paths for spec mode, or `ref-*.png` copies and target screen for UI mode). Do not include your own preferred solution, sketch, or hints about the other designer. Do not start UI mode against a spec that is still under review or changing; settle the spec first.
 
 ## 2. Run two designers in parallel
 
@@ -27,7 +27,7 @@ If one designer fails, report it as failed and present the single design honestl
 
 ## 3. Compare (do not auto-merge)
 
-Read both design notes in full (and inspect every screenshot in UI mode). Present them as **Option A** and **Option B** without model names so the choice is judged on merit (record model provenance only in the decision log after the choice, if needed).
+Read both design notes in full (and inspect every screenshot in UI mode). Present them as **Option A** and **Option B** without model names so the choice is judged on merit (record model provenance only in the decision log after the choice, if needed). If A and B clash on a hard technical trade-off (not pure taste), you may run one focused cross-check round sending only the conflicting points between A and B so each can critique or concede before you present the comparison.
 
 Write a short side-by-side comparison (see [references/templates.md](references/templates.md)):
 

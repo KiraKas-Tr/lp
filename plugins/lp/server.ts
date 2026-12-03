@@ -24,16 +24,16 @@ const HEARTBEAT_PROMPT =
   "[LP heartbeat] Read the latest output and issue of every running Peer and redirect any drift now. If all is on track, end this turn without a reply. Run `bb lp heartbeat off` when no Peer is running.";
 
 const USAGE = `Usage:
-  bb lp peer --brief <file> --title <title> [--model <id>] [--effort <level>] [--speed <id>] [--env <env-id|dir> | --worktree [--project <id>]]
+  bb lp peer --model <id> --brief <file> --title <title> [--effort <level>] [--speed <id>] [--env <env-id|dir> | --worktree [--project <id>]]
   bb lp tell <thread-id> (--file <path> | <message...>) [--steer]
   bb lp heartbeat (--every <minutes> [--hours <n>] | off)
 
 The brief must start with "Role: Peer". Peers run as children of the calling Lead thread and wake
-you after every turn. Omit --model to use the project default. Without --env the child uses your
-environment; --worktree defaults to your project (pass --project <id> for another BB project).
+you after every turn. --model is required (routed to pi; prefix devin/<id> for devin). Without --env
+the child uses your environment; --worktree defaults to your project (pass --project <id> for another BB project).
 tell queues behind an active turn; --steer joins it instead.
 Peers do not spawn Peers or run a heartbeat.
---effort is the reasoning level and --speed the speed option the Peer model lists (bb provider models).
+--effort is the reasoning level and --speed the speed option the Peer model lists (bb provider models pi).
 heartbeat wakes the calling Lead every <minutes> while it is idle, for
 <n> hours (default ${HEARTBEAT_DEFAULT_HOURS}) or until off or the thread is archived.`;
 
@@ -167,8 +167,7 @@ export default async function plugin(bb: BbPluginApi) {
     const parentThreadId = callerThread(ctx);
     const callerRole = (await bb.sdk.threads.getPluginMetadata({ threadId: parentThreadId })).role;
     if (callerRole === "Peer") throw new UsageError("Peers do not spawn Peers.");
-    const requested = flags.values.get("model");
-    const target = requested ? resolvePeerModel(requested) : null;
+    const target = resolvePeerModel(required(flags, "model"));
     const brief = await readText(required(flags, "brief"), ctx);
     checkPeerBrief(brief);
     const title = required(flags, "title");
@@ -179,7 +178,8 @@ export default async function plugin(bb: BbPluginApi) {
     const child = await bb.sdk.threads.spawn({
       projectId,
       environment,
-      ...(target ? { providerId: target.providerId, model: target.model } : {}),
+      providerId: target.providerId,
+      model: target.model,
       ...(effort ? { reasoningLevel: effort } : {}),
       ...(speed ? { sessionOptions: { speed } } : {}),
       title,
@@ -189,7 +189,7 @@ export default async function plugin(bb: BbPluginApi) {
       senderThreadId: parentThreadId,
       pluginMetadata: { role: "Peer" },
     });
-    const modelInfo = target ? `${target.providerId}, requested ${target.model}` : "project default";
+    const modelInfo = `${target.providerId}, requested ${target.model}`;
     return `Spawned ${title}: ${child.id} (${modelInfo}).`;
   }
 
@@ -269,7 +269,7 @@ export default async function plugin(bb: BbPluginApi) {
       {
         name: "peer",
         summary: "Spawn a Peer as your child thread (Lead only)",
-        usage: "bb lp peer --brief <file> --title <title> [--model <id>] [--effort <level>] [--speed <id>] [--env <env-id|dir> | --worktree [--project <id>]]",
+        usage: "bb lp peer --model <id> --brief <file> --title <title> [--effort <level>] [--speed <id>] [--env <env-id|dir> | --worktree [--project <id>]]",
       },
       {
         name: "tell",

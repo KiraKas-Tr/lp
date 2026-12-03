@@ -2,7 +2,7 @@
 
 ## Problem brief (`<scratch>/prompt.md`)
 
-Same file for both designers. Include no preferred solution, sketch, or mention of the other designer.
+Same file for both designers. If `INTENT.md` exists in the target repo, derive `Problem & goal`, `Hard constraints`, and `What is open` directly from it and list `INTENT.md` under `Inputs`. Include no preferred solution, sketch, or mention of the other designer.
 
 ```markdown
 # Design brief: <what>
